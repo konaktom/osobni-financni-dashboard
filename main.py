@@ -2,7 +2,6 @@ import tkinter as tk
 from logika import SpravceRozpoctu
 from gui import FinancniDashboard
 
-
 def main() -> None:
     """Hlavní spouštěcí funkce, která propojí aplikační logiku s grafickým rozhraním."""
     # 1. Vytvoření kořenového okna knihovny tkinter
@@ -16,7 +15,6 @@ def main() -> None:
 
     # 4. Spuštění hlavní událostmi řízené smyčky okna
     hlavni_okno.mainloop()
-
 
 if __name__ == "__main__":
     main()

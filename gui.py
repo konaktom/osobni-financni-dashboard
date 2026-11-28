@@ -1,8 +1,8 @@
+from datetime import datetime
 import tkinter as tk
 from tkinter import ttk, messagebox
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-from tkcalendar import DateEntry
 
 # Importujeme naše vlastní třídy ze souboru logika.py
 from logika import SpravceRozpoctu, Prijem, Vydaj
@@ -13,9 +13,10 @@ class FinancniDashboard:
 
     def __init__(self, root: tk.Tk, spravce: SpravceRozpoctu):
         self.root = root
-        self.spravce = spravce  # Kompozice: GUI v sobě drží odkaz na správce rozpočtu
+        self.spravce = spravce
+        self.zobrazene_transakce = []  # Pomocný seznam objektů aktuálně zobrazených v Listboxu
         self.root.title("Osobní finanční dashboard")
-        self.root.geometry("1050x620")
+        self.root.geometry("1050x640")
 
         # Rozdělení hlavního okna na levý panel (ovládání a historie) a pravý panel (grafy)
         self.frame_levy = tk.Frame(root, padx=20, pady=15)
@@ -24,12 +25,10 @@ class FinancniDashboard:
         self.frame_pravy = tk.Frame(root, padx=20, pady=15)
         self.frame_pravy.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
 
-        # Vykreslení jednotlivých částí obrazovky
         self.vykresli_formular()
         self.vykresli_historii_a_filtr()
         self.vykresli_ovladani_grafu()
 
-        # Prvotní naplnění daty při spuštění programu
         self.aktualizuj_dashboard()
 
     def vykresli_formular(self) -> None:
@@ -39,16 +38,10 @@ class FinancniDashboard:
         )
         self.lbl_zustatek.pack(pady=(0, 10), anchor="w")
 
-        # 1. Výběr data pomocí kalendáře (tkcalendar)
-        tk.Label(self.frame_levy, text="Datum transakce:").pack(anchor="w")
-        self.entry_datum = DateEntry(
-            self.frame_levy,
-            width=18,
-            background="darkblue",
-            foreground="white",
-            borderwidth=2,
-            date_pattern="yyyy-mm-dd"
-        )
+        # 1. Jednoduché textové pole pro datum (předvyplněné dnešním datem)
+        tk.Label(self.frame_levy, text="Datum (RRRR-MM-DD):").pack(anchor="w")
+        self.entry_datum = tk.Entry(self.frame_levy)
+        self.entry_datum.insert(0, datetime.now().strftime("%Y-%m-%d"))
         self.entry_datum.pack(fill=tk.X, pady=(0, 5))
 
         # 2. Částka
@@ -56,7 +49,7 @@ class FinancniDashboard:
         self.entry_castka = tk.Entry(self.frame_levy)
         self.entry_castka.pack(fill=tk.X, pady=(0, 5))
 
-        # 3. Rozbalovací seznam kategorií (lze vybrat i vepsat vlastní)
+        # 3. Rozbalovací seznam kategorií
         tk.Label(self.frame_levy, text="Kategorie:").pack(anchor="w")
         kategorie_moznosti = [
             "Jídlo", "Bydlení", "Doprava", "Zábava", "Oblečení", "Výplata", "Brigáda", "Ostatní"
@@ -88,7 +81,7 @@ class FinancniDashboard:
         ).pack(fill=tk.X, pady=(5, 15))
 
     def vykresli_historii_a_filtr(self) -> None:
-        """Vytvoří filtrování podle měsíců a seznam transakcí."""
+        """Vytvoří filtrování podle měsíců, seznam transakcí a tlačítko pro smazání."""
         frame_filtr = tk.Frame(self.frame_levy)
         frame_filtr.pack(fill=tk.X, pady=(0, 5))
 
@@ -97,21 +90,28 @@ class FinancniDashboard:
         self.combo_filtr_mesic.set("Vše")
         self.combo_filtr_mesic.pack(side=tk.RIGHT)
 
-        # Při změně měsíce v rozbalovacím seznamu se dashboard automaticky přepočítá
         self.combo_filtr_mesic.bind("<<ComboboxSelected>>", lambda event: self.aktualizuj_dashboard())
 
         tk.Label(self.frame_levy, text="Historie transakcí:").pack(anchor="w")
 
-        # Rámeček pro seznam a posuvník (Scrollbar)
         frame_seznam = tk.Frame(self.frame_levy)
         frame_seznam.pack(fill=tk.BOTH, expand=True)
 
         scrollbar = tk.Scrollbar(frame_seznam)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        self.seznam = tk.Listbox(frame_seznam, width=50, height=12, yscrollcommand=scrollbar.set)
+        self.seznam = tk.Listbox(frame_seznam, width=50, height=11, yscrollcommand=scrollbar.set)
         self.seznam.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.config(command=self.seznam.yview)
+
+        # Tlačítko pro odstranění označeného řádku
+        tk.Button(
+            self.frame_levy,
+            text="Smazat vybranou transakci",
+            bg="#f44336",
+            fg="white",
+            command=self.smaz_vybranou
+        ).pack(fill=tk.X, pady=(6, 0))
 
     def vykresli_ovladani_grafu(self) -> None:
         """Vytvoří horní lištu v pravém panelu pro přepínání typu grafu."""
@@ -137,47 +137,56 @@ class FinancniDashboard:
             command=self.aktualizuj_dashboard
         ).pack(side=tk.LEFT)
 
-        # Kontejner, do kterého se bude vkládat samotný graf z knihovny matplotlib
         self.frame_graf = tk.Frame(self.frame_pravy)
         self.frame_graf.pack(fill=tk.BOTH, expand=True)
 
     def zpracuj_formular(self) -> None:
         """Načte hodnoty z formuláře, vytvoří příslušný objekt a uloží ho přes správce."""
         try:
-            # Převedeme případnou desetinnou čárku na tečku, aby float() nespadl
             text_castky = self.entry_castka.get().replace(",", ".")
             castka = float(text_castky)
             kategorie = self.entry_kategorie.get()
             popis = self.entry_popis.get()
-            datum = self.entry_datum.get()
+            datum = self.entry_datum.get().strip() or None
 
-            # Vytvoření konkrétní instance potomka (Polymorfismus)
             if self.var_typ.get() == "Prijem":
                 nova_transakce = Prijem(castka, kategorie, popis, datum)
             else:
                 nova_transakce = Vydaj(castka, kategorie, popis, datum)
 
-            # Předání objektu správci rozpočtu
             self.spravce.pridej_transakci(nova_transakce)
 
-            # Vyčištění políček po úspěšném uložení
             self.entry_castka.delete(0, tk.END)
             self.entry_popis.delete(0, tk.END)
+            if not datum:
+                self.entry_datum.insert(0, datetime.now().strftime("%Y-%m-%d"))
 
             self.aktualizuj_dashboard()
 
         except ValueError as chyba:
-            # Zachycení chyby (např. text místo čísla nebo záporná částka z třídy Transakce)
-            messagebox.showerror("Neplatný vstup", f"Zkontrolujte zadané údaje:\n{chyba}")
+            messagebox.showerror(
+                "Neplatný vstup",
+                f"Zkontrolujte zadané údaje (datum musí být ve formátu RRRR-MM-DD):\n{chyba}"
+            )
+
+    def smaz_vybranou(self) -> None:
+        """Smaže transakci, na kterou uživatel kliknul v seznamu historie."""
+        vyber = self.seznam.curselection()
+        if not vyber:
+            messagebox.showwarning("Upozornění", "Nejprve kliknutím vyberte transakci v seznamu.")
+            return
+
+        index = vyber[0]
+        vybrana_transakce = self.zobrazene_transakce[index]
+        self.spravce.smaz_transakci(vybrana_transakce)
+        self.aktualizuj_dashboard()
 
     def aktualizuj_dashboard(self) -> None:
         """Obnoví zůstatek, nabídku měsíců, seznam historie i aktuální graf."""
-        # 1. Aktualizace celkového zůstatku a jeho barvy
         zustatek = self.spravce.celkovy_zustatek()
         barva = "darkgreen" if zustatek >= 0 else "red"
         self.lbl_zustatek.config(text=f"Celkový zůstatek: {zustatek:.2f} Kč", fg=barva)
 
-        # 2. Aktualizace nabídky dostupných měsíců ve filtru
         aktualni_vyber = self.combo_filtr_mesic.get()
         dostupne_mesice = ["Vše"] + self.spravce.ziskej_dostupne_mesice()
         self.combo_filtr_mesic["values"] = dostupne_mesice
@@ -185,21 +194,19 @@ class FinancniDashboard:
             self.combo_filtr_mesic.set("Vše")
             aktualni_vyber = "Vše"
 
-        # 3. Naplnění seznamu historie (od nejnovějších záznamů)
         self.seznam.delete(0, tk.END)
         filtrovane = self.spravce.filtruj_podle_mesice(aktualni_vyber)
-        for t in reversed(filtrovane):
+        self.zobrazene_transakce = list(reversed(filtrovane))
+
+        for t in self.zobrazene_transakce:
             znamenko = "+" if isinstance(t, Prijem) else "-"
-            # Čteme veřejnou property t.castka (respektujeme zapouzdření)
             radek = f"{t.datum} | {znamenko}{t.castka:.2f} Kč ({t.kategorie}) - {t.popis}"
             self.seznam.insert(tk.END, radek)
 
-        # 4. Překreslení grafu
         self.vykresli_graf(aktualni_vyber)
 
     def vykresli_graf(self, vybrany_mesic: str) -> None:
-        """Vykreslí koláčový nebo sloupcový graf podle zvoleného režimu."""
-        # Odstraníme starý graf a uvolníme paměť matplotlibu
+        """Vykreslí koláčový nebo sloupcový graf podle zvoleného režimu a filtru měsíce."""
         for widget in self.frame_graf.winfo_children():
             widget.destroy()
         plt.close("all")
@@ -207,7 +214,6 @@ class FinancniDashboard:
         fig, ax = plt.subplots(figsize=(6, 4.5))
 
         if self.var_graf.get() == "kategorie":
-            # Koláčový graf výdajů pro vybraný měsíc
             data_kategorie = self.spravce.vydaje_podle_kategorii(vybrany_mesic)
             if data_kategorie:
                 ax.pie(
@@ -222,8 +228,7 @@ class FinancniDashboard:
                 ax.axis("off")
 
         else:
-            # Sloupcový graf porovnávající celkové příjmy a výdaje po měsících
-            prehled = self.spravce.mesicni_prehled()
+            prehled = self.spravce.mesicni_prehled(vybrany_mesic)
             if prehled:
                 mesice = list(prehled.keys())
                 prijmy = [prehled[m]["prijmy"] for m in mesice]
@@ -232,21 +237,27 @@ class FinancniDashboard:
                 pozice = range(len(mesice))
                 sirka = 0.35
 
-                # Dva sloupce vedle sebe pro každý měsíc (posunuté o polovinu šířky)
-                ax.bar([i - sirka / 2 for i in pozice], prijmy, width=sirka, label="Příjmy", color="#4CAF50")
-                ax.bar([i + sirka / 2 for i in pozice], vydaje, width=sirka, label="Výdaje", color="#F44336")
+                sloupce_prijmy = ax.bar(
+                    [i - sirka / 2 for i in pozice], prijmy, width=sirka, label="Příjmy", color="#4CAF50"
+                )
+                sloupce_vydaje = ax.bar(
+                    [i + sirka / 2 for i in pozice], vydaje, width=sirka, label="Výdaje", color="#F44336"
+                )
+
+                ax.bar_label(sloupce_prijmy, fmt="%.0f", padding=3, fontsize=8)
+                ax.bar_label(sloupce_vydaje, fmt="%.0f", padding=3, fontsize=8)
+                ax.margins(y=0.15)
 
                 ax.set_xticks(list(pozice))
-                ax.set_xticklabels(mesice, rotation=30)
+                ax.set_xticklabels(mesice, rotation=30 if len(mesice) > 3 else 0)
                 ax.set_ylabel("Částka (Kč)")
-                ax.set_title("Měsíční porovnání příjmů a výdajů")
+                ax.set_title(f"Porovnání příjmů a výdajů ({vybrany_mesic})")
                 ax.legend()
                 fig.tight_layout()
             else:
-                ax.text(0.5, 0.5, "Zatím nejsou zadány žádné transakce", ha="center", va="center")
+                ax.text(0.5, 0.5, "Žádné transakce pro vybrané období", ha="center", va="center")
                 ax.axis("off")
 
-        # Vložení grafu matplotlib přímo do okna tkinter
         canvas = FigureCanvasTkAgg(fig, master=self.frame_graf)
         canvas.draw()
         canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
