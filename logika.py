@@ -17,10 +17,10 @@ class Transakce:
         self.kategorie = kategorie.strip()
         self.popis = popis.strip()
 
-        # Pokud datum není zadáno, použije se dnešní; jinak ověříme správný formát
+        # Pokud datum není zadáno, použije se dnešní; jinak ověříme platnost a sjednotíme formát RRRR-MM-DD
         if datum:
-            datetime.strptime(datum, "%Y-%m-%d")
-            self.datum = datum
+            platne_datum = datetime.strptime(datum.strip(), "%Y-%m-%d")
+            self.datum = platne_datum.strftime("%Y-%m-%d")
         else:
             self.datum = datetime.now().strftime("%Y-%m-%d")
 
@@ -74,7 +74,7 @@ class SpravceRozpoctu:
             raise TypeError("Lze přidat pouze objekt typu Transakce.")
         self._transakce.append(transakce)
         self.uloz_data()
-    
+
     def smaz_transakci(self, transakce: Transakce) -> None:
         """Odstraní konkrétní transakci ze seznamu a uloží změny na disk."""
         if transakce in self._transakce:

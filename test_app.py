@@ -27,7 +27,7 @@ class TestSpravceRozpoctu(unittest.TestCase):
         self.assertEqual(self.spravce.celkovy_zustatek(), 15000.0)
 
     def test_zapouzdreni_a_validace_vstupu(self) -> None:
-        """Ověří ochranu proti neplatným údajům a nemožnost přepsat částku zvenčí."""
+        """Ověří ochranu proti neplatným údajům, normalizaci data a nemožnost přepsat částku zvenčí."""
         # Záporná nebo nulová částka musí vyhodit ValueError
         with self.assertRaises(ValueError):
             Vydaj(-500, "Jídlo", "Chybná částka")
@@ -41,6 +41,10 @@ class TestSpravceRozpoctu(unittest.TestCase):
         # Špatný formát data musí vyhodit ValueError
         with self.assertRaises(ValueError):
             Vydaj(200, "Jídlo", "Špatné datum", "15.11.2026")
+
+        # Jednomístný měsíc/den se automaticky sjednotí na formát RRRR-MM-DD
+        t_datum = Vydaj(200, "Jídlo", "Oběd", "2026-9-5")
+        self.assertEqual(t_datum.datum, "2026-09-05")
 
         # Zapouzdření: atribut castka je pouze pro čtení (@property), zápis musí selhat
         transakce = Vydaj(300, "Doprava", "Lístek")
@@ -83,7 +87,6 @@ class TestSpravceRozpoctu(unittest.TestCase):
         nactene = novy_spravce.filtruj_podle_mesice("Vše")
         self.assertIsInstance(nactene[0], Prijem)
         self.assertIsInstance(nactene[1], Vydaj)
-
 
 if __name__ == "__main__":
     unittest.main()

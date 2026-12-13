@@ -7,7 +7,6 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 # Importujeme naše vlastní třídy ze souboru logika.py
 from logika import SpravceRozpoctu, Prijem, Vydaj
 
-
 class FinancniDashboard:
     """Třída zajišťující grafické uživatelské rozhraní (GUI) a vykreslování grafů."""
 

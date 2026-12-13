@@ -11,24 +11,12 @@ Semestrální práce z předmětu Objektově orientované programování (ČVUT 
 ## Navigace v projektu (struktura souborů)
 * `main.py` – hlavní vstupní bod aplikace, který inicializuje správce rozpočtu a propojuje ho s grafickým oknem.
 * `logika.py` – aplikační logika obsahující třídy `Transakce`, `Prijem`, `Vydaj` a řídící třídu `SpravceRozpoctu` (výpočty, filtrování a ukládání dat do JSON).
-* `gui.py` – grafické uživatelské rozhraní (`FinancniDashboard`) postavené na knihovně `tkinter` s integrovanými grafy (`matplotlib`) a kalendářem (`tkcalendar`).
+* `gui.py` – grafické uživatelské rozhraní (`FinancniDashboard`) postavené na knihovně `tkinter` s integrovanými grafy (`matplotlib`).
 * `test_app.py` – sada jednotkových testů (`unittest`) ověřujících výpočet zůstatku, validaci vstupů, filtrování i ukládání do souboru.
 * `finance_data.json` – lokální datový soubor s uloženými transakcemi (vytvoří se automaticky při přidání prvního záznamu, není verzován v Gitu).
 
 ## Požadavky a instalace
-Aplikace vyžaduje **Python 3.10+** externí knihovnu (`matplotlib` pro grafy). Knihovnu nainstalujete v terminálu příkazem:
+Aplikace vyžaduje **Python 3.10+** a externí knihovnu `matplotlib` pro vykreslování grafů. Knihovnu nainstalujete v terminálu příkazem:
 
 ```bash
 pip install matplotlib
-```
-
-## Spuštění aplikace a testů
-**Spuštění grafické aplikace:**
-```bash
-python main.py
-```
-
-**Spuštění automatických jednotkových testů:**
-```bash
-python test_app.py
-```
